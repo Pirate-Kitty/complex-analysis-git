@@ -2,6 +2,7 @@ from cti.config import get_settings
 from cti.llm.base import LLMBackend
 from cti.llm.claude_backend import ClaudeBackend
 from cti.llm.litellm_backend import LiteLLMBackend
+from cti.llm.ollama_backend import OllamaBackend
 
 
 def get_backend(name: str | None = None) -> LLMBackend:
@@ -30,5 +31,8 @@ def get_backend(name: str | None = None) -> LLMBackend:
             api_base=settings.litellm_base_url,
             api_key=settings.litellm_api_key,
         )
+
+    if backend_name == "ollama":
+        return OllamaBackend(model=settings.ollama_model, base_url=settings.ollama_base_url)
 
     raise RuntimeError(f"Unknown or not-yet-configured LLM backend: {backend_name!r}")

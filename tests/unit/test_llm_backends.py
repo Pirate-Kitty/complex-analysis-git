@@ -1,12 +1,16 @@
+import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
+import respx
 from pydantic import BaseModel
 
 from cti.llm.base import LLMOutputValidationError
 from cti.llm.claude_backend import ClaudeBackend
 from cti.llm.factory import get_backend
 from cti.llm.litellm_backend import LiteLLMBackend
+from cti.llm.ollama_backend import OllamaBackend
 
 
 class _DemoSchema(BaseModel):
@@ -190,3 +194,78 @@ def test_get_backend_resolves_litellm_backend_when_configured(monkeypatch) -> No
 
     assert backend.name == "litellm"
     assert isinstance(backend, LiteLLMBackend)
+
+
+_OLLAMA_URL = "http://fake-ollama:11434/api/chat"
+
+
+@respx.mock
+def test_ollama_complete_without_schema_returns_raw_text() -> None:
+    route = respx.post(_OLLAMA_URL).mock(
+        return_value=httpx.Response(200, json={"message": {"content": "hello from ollama"}})
+    )
+    backend = OllamaBackend(model="test-model", base_url="http://fake-ollama:11434")
+
+    result = backend.complete(system="sys", user="hi")
+
+    assert result.text == "hello from ollama"
+    assert result.parsed is None
+    assert result.backend == "ollama"
+    assert result.model == "test-model"
+    assert route.called
+    body = json.loads(route.calls.last.request.content)
+    assert body["model"] == "test-model"
+    assert body["messages"] == [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "hi"},
+    ]
+
+
+@respx.mock
+def test_ollama_complete_with_schema_valid_on_first_try() -> None:
+    respx.post(_OLLAMA_URL).mock(
+        return_value=httpx.Response(200, json={"message": {"content": '{"value": 42}'}})
+    )
+    backend = OllamaBackend(model="test-model", base_url="http://fake-ollama:11434")
+
+    result = backend.complete(system="sys", user="hi", response_schema=_DemoSchema)
+
+    assert result.parsed == _DemoSchema(value=42)
+
+
+@respx.mock
+def test_ollama_complete_with_schema_retries_once_then_succeeds() -> None:
+    route = respx.post(_OLLAMA_URL)
+    route.side_effect = [
+        httpx.Response(200, json={"message": {"content": "not json"}}),
+        httpx.Response(200, json={"message": {"content": '{"value": 7}'}}),
+    ]
+    backend = OllamaBackend(model="test-model", base_url="http://fake-ollama:11434")
+
+    result = backend.complete(system="sys", user="hi", response_schema=_DemoSchema)
+
+    assert result.parsed == _DemoSchema(value=7)
+    assert route.call_count == 2
+
+
+@respx.mock
+def test_ollama_complete_with_schema_raises_after_failed_retry() -> None:
+    route = respx.post(_OLLAMA_URL)
+    route.side_effect = [
+        httpx.Response(200, json={"message": {"content": "nope"}}),
+        httpx.Response(200, json={"message": {"content": "still nope"}}),
+    ]
+    backend = OllamaBackend(model="test-model", base_url="http://fake-ollama:11434")
+
+    with pytest.raises(LLMOutputValidationError):
+        backend.complete(system="sys", user="hi", response_schema=_DemoSchema)
+
+
+def test_get_backend_resolves_ollama_backend_with_defaults(monkeypatch) -> None:
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+
+    backend = get_backend("ollama")
+
+    assert backend.name == "ollama"
+    assert isinstance(backend, OllamaBackend)
