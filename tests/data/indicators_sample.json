@@ -1,0 +1,23 @@
+[
+  {
+    "value": "198.51.100.23",
+    "confidence": 70,
+    "tlp": "TLP:AMBER",
+    "tags": ["malware", "c2"],
+    "description": "Synthetic test C2 IP (RFC 5737 TEST-NET-2 range)"
+  },
+  {
+    "value": "evil.example.com",
+    "type": "domain",
+    "confidence": 60,
+    "description": "Synthetic test malicious domain"
+  },
+  {
+    "value": "44d88612fea8a8f36de82e1278abb02f",
+    "confidence": 80,
+    "description": "Synthetic test file hash (EICAR test file MD5)"
+  },
+  {
+    "not_a_value_field": "this row is intentionally malformed and should be skipped"
+  }
+]

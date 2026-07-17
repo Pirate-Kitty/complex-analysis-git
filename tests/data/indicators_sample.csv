@@ -1,0 +1,4 @@
+value,type,confidence,tlp,tags,description
+203.0.113.5,,55,TLP:GREEN,phishing;test,Synthetic test phishing IP (RFC 5737 TEST-NET-3 range)
+bad-domain.example,domain,40,,,Synthetic test domain
+,ip,50,,,Row intentionally missing a value; should be skipped
