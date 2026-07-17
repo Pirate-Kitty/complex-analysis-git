@@ -93,10 +93,9 @@ def test_complete_with_schema_raises_after_failed_retry(monkeypatch) -> None:
 
 def test_get_backend_raises_clear_error_without_api_key(monkeypatch) -> None:
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setenv("CTI_LLM_BACKEND", "claude")
 
     with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
-        get_backend()
+        get_backend("claude")
 
 
 def test_get_backend_resolves_claude_backend_when_key_present(monkeypatch) -> None:

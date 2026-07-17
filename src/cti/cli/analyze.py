@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 app = typer.Typer(help="Endpoint/cloud telemetry analysis commands.")
 
 
-def _resolve_backend(backend_name: str | None):
+def _resolve_backend(backend_name: str):
     try:
         return get_backend(backend_name)
     except RuntimeError as exc:
@@ -23,7 +23,13 @@ def _resolve_backend(backend_name: str | None):
 def analyze_endpoint(
     file: str = typer.Argument(..., help="Path to the endpoint telemetry file to analyze."),
     backend: str = typer.Option(
-        None, "--backend", help="LLM backend to use (claude|litellm|ollama). Defaults to config."
+        "claude",
+        "--backend",
+        help=(
+            "LLM backend to use (claude|litellm|ollama). Defaults to claude. "
+            "litellm/ollama are only ever used when explicitly passed here -- never "
+            "selected automatically, silently, or as a fallback."
+        ),
     ),
     db: str = typer.Option("./cti.db", "--db", help="Path to the SQLite database file."),
 ) -> None:
@@ -44,7 +50,13 @@ def analyze_cloud(
     file: str = typer.Argument(..., help="Path to the cloud audit log file to analyze."),
     provider: str = typer.Option("aws", "--provider", help="Cloud provider (aws|azure|gcp)."),
     backend: str = typer.Option(
-        None, "--backend", help="LLM backend to use (claude|litellm|ollama). Defaults to config."
+        "claude",
+        "--backend",
+        help=(
+            "LLM backend to use (claude|litellm|ollama). Defaults to claude. "
+            "litellm/ollama are only ever used when explicitly passed here -- never "
+            "selected automatically, silently, or as a fallback."
+        ),
     ),
     db: str = typer.Option("./cti.db", "--db", help="Path to the SQLite database file."),
 ) -> None:

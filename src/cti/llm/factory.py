@@ -5,9 +5,14 @@ from cti.llm.litellm_backend import LiteLLMBackend
 from cti.llm.ollama_backend import OllamaBackend
 
 
-def get_backend(name: str | None = None) -> LLMBackend:
+def get_backend(name: str) -> LLMBackend:
+    """Resolve an LLM backend by name. `name` must be explicit -- there is no
+    config-driven default, so an alternate backend (litellm/ollama) can only ever
+    be selected by the caller explicitly passing its name (e.g. a CLI --backend flag),
+    never silently via environment/config.
+    """
     settings = get_settings()
-    backend_name = name or settings.llm_backend
+    backend_name = name
 
     if backend_name == "claude":
         if not settings.claude_api_key:

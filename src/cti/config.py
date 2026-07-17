@@ -10,7 +10,9 @@ class Settings(BaseSettings):
     db_path: str = Field("./cti.db", validation_alias="CTI_DB_PATH")
     log_level: str = Field("INFO", validation_alias="CTI_LOG_LEVEL")
 
-    llm_backend: str = Field("claude", validation_alias="CTI_LLM_BACKEND")
+    # No "default LLM backend" config field by design: backend selection is always
+    # explicit (a CLI --backend/--backends flag), never driven by environment/config,
+    # so an alternate backend can never be selected silently or as a fallback.
 
     claude_api_key: str | None = Field(None, validation_alias="ANTHROPIC_API_KEY")
     claude_model: str = Field(
