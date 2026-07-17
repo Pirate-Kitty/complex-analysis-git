@@ -1,0 +1,38 @@
+{
+  "Event": {
+    "id": "1",
+    "info": "Synthetic test MISP event for cti ingestion tests",
+    "Attribute": [
+      {
+        "type": "ip-dst",
+        "category": "Network activity",
+        "value": "198.51.100.44",
+        "comment": "Synthetic test C2 IP (RFC 5737 TEST-NET-2 range)",
+        "to_ids": true,
+        "Tag": [{"name": "malware"}, {"name": "c2"}]
+      },
+      {
+        "type": "domain",
+        "category": "Network activity",
+        "value": "bad-actor.example",
+        "comment": "Synthetic test domain",
+        "to_ids": true,
+        "Tag": []
+      },
+      {
+        "type": "sha256",
+        "category": "Payload delivery",
+        "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "comment": "Synthetic test payload hash, not a real sample",
+        "to_ids": true,
+        "Tag": []
+      },
+      {
+        "type": "comment",
+        "category": "Other",
+        "comment": "This attribute is intentionally missing a value and should be skipped",
+        "to_ids": false
+      }
+    ]
+  }
+}

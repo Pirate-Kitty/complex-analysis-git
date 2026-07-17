@@ -7,6 +7,7 @@ import typer
 from cti.db import repository as repo
 from cti.db.connection import get_connection, init_db
 from cti.ingestion.json_csv import parse_csv_file, parse_json_file
+from cti.ingestion.misp import parse_misp_file
 from cti.ingestion.stix import parse_stix_file
 
 app = typer.Typer(help="Threat intel ingestion commands.")
@@ -16,6 +17,15 @@ class IngestFormat(str, Enum):
     json = "json"
     csv = "csv"
     stix = "stix"
+    misp = "misp"
+
+
+_PARSERS = {
+    IngestFormat.json: parse_json_file,
+    IngestFormat.csv: parse_csv_file,
+    IngestFormat.stix: parse_stix_file,
+    IngestFormat.misp: parse_misp_file,
+}
 
 
 @app.command("ingest-ti")
@@ -26,13 +36,7 @@ def ingest_ti(
 ) -> None:
     """Ingest threat intel indicators from a JSON or CSV file into the local database."""
     init_db(db)
-
-    if format is IngestFormat.json:
-        indicators = parse_json_file(file)
-    elif format is IngestFormat.csv:
-        indicators = parse_csv_file(file)
-    else:
-        indicators = parse_stix_file(file)
+    indicators = _PARSERS[format](file)
 
     conn = get_connection(db)
     try:
