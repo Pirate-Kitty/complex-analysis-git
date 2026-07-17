@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from cti.llm.base import LLMOutputValidationError
 from cti.llm.claude_backend import ClaudeBackend
 from cti.llm.factory import get_backend
+from cti.llm.litellm_backend import LiteLLMBackend
 
 
 class _DemoSchema(BaseModel):
@@ -101,3 +102,91 @@ def test_get_backend_resolves_claude_backend_when_key_present(monkeypatch) -> No
 
     assert backend.name == "claude"
     assert isinstance(backend, ClaudeBackend)
+
+
+class _FakeLiteLLMChoice:
+    def __init__(self, content: str) -> None:
+        self.message = SimpleNamespace(content=content)
+
+
+class _FakeLiteLLMResponse:
+    def __init__(self, content: str) -> None:
+        self.choices = [_FakeLiteLLMChoice(content)]
+
+    def model_dump(self) -> dict:
+        return {"choices": [{"message": {"content": self.choices[0].message.content}}]}
+
+
+def _make_litellm_backend(monkeypatch, responses: list[str]) -> tuple[LiteLLMBackend, list[dict]]:
+    responses_queue = list(responses)
+    calls: list[dict] = []
+
+    def fake_completion(**kwargs):
+        calls.append(kwargs)
+        return _FakeLiteLLMResponse(responses_queue.pop(0))
+
+    monkeypatch.setattr("cti.llm.litellm_backend.litellm_completion", fake_completion)
+    backend = LiteLLMBackend(model="test-model", api_base="http://fake-proxy", api_key="fake-key-not-real")
+    return backend, calls
+
+
+def test_litellm_complete_without_schema_returns_raw_text(monkeypatch) -> None:
+    backend, calls = _make_litellm_backend(monkeypatch, ["hello from litellm"])
+
+    result = backend.complete(system="you are helpful", user="hi")
+
+    assert result.text == "hello from litellm"
+    assert result.parsed is None
+    assert result.backend == "litellm"
+    assert result.model == "test-model"
+
+    call = calls[0]
+    assert call["model"] == "test-model"
+    assert call["messages"] == [
+        {"role": "system", "content": "you are helpful"},
+        {"role": "user", "content": "hi"},
+    ]
+    assert call["api_base"] == "http://fake-proxy"
+
+
+def test_litellm_complete_with_schema_valid_on_first_try(monkeypatch) -> None:
+    backend, calls = _make_litellm_backend(monkeypatch, ['{"value": 42}'])
+
+    result = backend.complete(system="sys", user="hi", response_schema=_DemoSchema)
+
+    assert result.parsed == _DemoSchema(value=42)
+    assert len(calls) == 1
+
+
+def test_litellm_complete_with_schema_retries_once_then_succeeds(monkeypatch) -> None:
+    backend, calls = _make_litellm_backend(monkeypatch, ["not json", '{"value": 7}'])
+
+    result = backend.complete(system="sys", user="hi", response_schema=_DemoSchema)
+
+    assert result.parsed == _DemoSchema(value=7)
+    assert len(calls) == 2
+
+
+def test_litellm_complete_with_schema_raises_after_failed_retry(monkeypatch) -> None:
+    backend, _ = _make_litellm_backend(monkeypatch, ["nope", "still nope"])
+
+    with pytest.raises(LLMOutputValidationError):
+        backend.complete(system="sys", user="hi", response_schema=_DemoSchema)
+
+
+def test_get_backend_raises_clear_error_without_litellm_config(monkeypatch) -> None:
+    monkeypatch.delenv("LITELLM_BASE_URL", raising=False)
+    monkeypatch.delenv("LITELLM_MODEL", raising=False)
+
+    with pytest.raises(RuntimeError, match="LITELLM_BASE_URL"):
+        get_backend("litellm")
+
+
+def test_get_backend_resolves_litellm_backend_when_configured(monkeypatch) -> None:
+    monkeypatch.setenv("LITELLM_BASE_URL", "http://fake-proxy")
+    monkeypatch.setenv("LITELLM_MODEL", "test-model")
+
+    backend = get_backend("litellm")
+
+    assert backend.name == "litellm"
+    assert isinstance(backend, LiteLLMBackend)
