@@ -1,0 +1,33 @@
+[
+  {
+    "host": "HOST-01",
+    "event_type": "network_connect",
+    "timestamp": "2026-07-17T00:00:00Z",
+    "process_name": "chrome.exe",
+    "parent_process": "explorer.exe",
+    "dest_ip": "203.0.113.5",
+    "dest_port": 443,
+    "domain": "example.com",
+    "user": "alice"
+  },
+  {
+    "host": "HOST-02",
+    "event_type": "network_connect",
+    "timestamp": "2026-07-17T00:05:00Z",
+    "process_name": "curl.exe",
+    "parent_process": "cmd.exe",
+    "dest_ip": "198.51.100.44",
+    "dest_port": 443,
+    "user": "bob"
+  },
+  {
+    "host": "HOST-03",
+    "event_type": "network_connect",
+    "timestamp": "2026-07-17T00:10:00Z",
+    "process_name": "beacon.exe",
+    "parent_process": "explorer.exe",
+    "dest_ip": "203.0.113.77",
+    "dest_port": 4444,
+    "user": "carol"
+  }
+]
