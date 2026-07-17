@@ -1,0 +1,54 @@
+{
+  "type": "bundle",
+  "id": "bundle--9fe9ca6e-1c67-46e1-b676-aac0d8af3f4e",
+  "objects": [
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--9fe9ca6e-1c67-46e1-b676-aac0d8af3f4e",
+      "created": "2026-01-01T00:00:00.000Z",
+      "modified": "2026-01-01T00:00:00.000Z",
+      "name": "Synthetic test malicious IP",
+      "description": "Synthetic test indicator (RFC 5737 TEST-NET-2 range)",
+      "pattern": "[ipv4-addr:value = '198.51.100.77']",
+      "pattern_type": "stix",
+      "valid_from": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--b7e09bd1-bec2-4737-b0a1-c6e1324ba5f1",
+      "created": "2026-01-01T00:00:00.000Z",
+      "modified": "2026-01-01T00:00:00.000Z",
+      "name": "Synthetic test malicious domain",
+      "description": "Synthetic test indicator, not a real domain",
+      "pattern": "[domain-name:value = 'malicious.example']",
+      "pattern_type": "stix",
+      "valid_from": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--125fbf7b-b71b-496f-9628-993d6758e462",
+      "created": "2026-01-01T00:00:00.000Z",
+      "modified": "2026-01-01T00:00:00.000Z",
+      "name": "Synthetic test malware hash",
+      "description": "Synthetic test SHA-256 indicator, not a real sample",
+      "pattern": "[file:hashes.'SHA-256' = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']",
+      "pattern_type": "stix",
+      "valid_from": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "type": "indicator",
+      "spec_version": "2.1",
+      "id": "indicator--38b81a54-9d52-4108-b1a7-46bacbe5e2ed",
+      "created": "2026-01-01T00:00:00.000Z",
+      "modified": "2026-01-01T00:00:00.000Z",
+      "name": "Synthetic compound pattern (unsupported, should be skipped)",
+      "description": "Intentionally compound pattern to exercise the skip path",
+      "pattern": "[ipv4-addr:value = '203.0.113.99'] AND [domain-name:value = 'other.example']",
+      "pattern_type": "stix",
+      "valid_from": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

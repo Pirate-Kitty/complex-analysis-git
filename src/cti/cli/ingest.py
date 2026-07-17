@@ -7,6 +7,7 @@ import typer
 from cti.db import repository as repo
 from cti.db.connection import get_connection, init_db
 from cti.ingestion.json_csv import parse_csv_file, parse_json_file
+from cti.ingestion.stix import parse_stix_file
 
 app = typer.Typer(help="Threat intel ingestion commands.")
 
@@ -14,6 +15,7 @@ app = typer.Typer(help="Threat intel ingestion commands.")
 class IngestFormat(str, Enum):
     json = "json"
     csv = "csv"
+    stix = "stix"
 
 
 @app.command("ingest-ti")
@@ -27,8 +29,10 @@ def ingest_ti(
 
     if format is IngestFormat.json:
         indicators = parse_json_file(file)
-    else:
+    elif format is IngestFormat.csv:
         indicators = parse_csv_file(file)
+    else:
+        indicators = parse_stix_file(file)
 
     conn = get_connection(db)
     try:
