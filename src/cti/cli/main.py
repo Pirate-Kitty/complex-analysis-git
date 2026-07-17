@@ -1,12 +1,13 @@
 import typer
 
 from cti import __version__
-from cti.cli import analyze, db_cmd, ingest
+from cti.cli import analyze, correlate_cmd, db_cmd, ingest
 
 app = typer.Typer(help="cti: threat intel ingestion and cross-source analysis CLI")
 app.add_typer(db_cmd.app)
 app.add_typer(ingest.app)
 app.add_typer(analyze.app)
+app.add_typer(correlate_cmd.app)
 
 
 def _version_callback(value: bool) -> None:

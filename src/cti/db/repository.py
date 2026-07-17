@@ -193,6 +193,39 @@ def insert_cloud_finding(conn: sqlite3.Connection, **fields: Any) -> int:
     return cur.lastrowid
 
 
+def list_endpoint_findings_with_timestamps(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT ef.*, ee.timestamp AS event_timestamp, ee.host AS event_host
+        FROM endpoint_findings ef
+        JOIN endpoint_events ee ON ef.event_id = ee.id
+        WHERE ef.matched_indicator_id IS NOT NULL
+        """
+    ).fetchall()
+
+
+def list_cloud_findings_with_timestamps(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT cf.*, ce.timestamp AS event_timestamp, ce.actor AS event_actor
+        FROM cloud_findings cf
+        JOIN cloud_events ce ON cf.event_id = ce.id
+        WHERE cf.matched_indicator_id IS NOT NULL
+        """
+    ).fetchall()
+
+
+def list_correlations(
+    conn: sqlite3.Connection, *, min_score: float = 0.0, limit: int | None = None
+) -> list[sqlite3.Row]:
+    query = "SELECT * FROM correlations WHERE score >= ? ORDER BY score DESC"
+    params: list[Any] = [min_score]
+    if limit is not None:
+        query += " LIMIT ?"
+        params.append(limit)
+    return conn.execute(query, params).fetchall()
+
+
 def insert_correlation(conn: sqlite3.Connection, **fields: Any) -> int:
     columns = (
         "indicator_id",
