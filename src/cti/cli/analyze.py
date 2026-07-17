@@ -3,6 +3,7 @@ import logging
 import typer
 
 from cti.llm.factory import get_backend
+from cti.subagents.cloud_agent import analyze_cloud_file
 from cti.subagents.endpoint_agent import analyze_endpoint_file
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,27 @@ def analyze_endpoint(
     llm_backend = _resolve_backend(backend)
 
     result = analyze_endpoint_file(file, db, backend=llm_backend)
+
+    typer.echo(
+        f"Analyzed {result['events']} event(s) from {file}: "
+        f"{result['deterministic_findings']} IOC match(es), "
+        f"{result['llm_findings']} LLM-assisted finding(s)"
+    )
+
+
+@app.command("analyze-cloud")
+def analyze_cloud(
+    file: str = typer.Argument(..., help="Path to the cloud audit log file to analyze."),
+    provider: str = typer.Option("aws", "--provider", help="Cloud provider (aws|azure|gcp)."),
+    backend: str = typer.Option(
+        None, "--backend", help="LLM backend to use (claude|litellm|ollama). Defaults to config."
+    ),
+    db: str = typer.Option("./cti.db", "--db", help="Path to the SQLite database file."),
+) -> None:
+    """Analyze cloud audit logs (CloudTrail/Azure/GCP-style) for IOC matches and anomalies."""
+    llm_backend = _resolve_backend(backend)
+
+    result = analyze_cloud_file(file, db, provider=provider, backend=llm_backend)
 
     typer.echo(
         f"Analyzed {result['events']} event(s) from {file}: "

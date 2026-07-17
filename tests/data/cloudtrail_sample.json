@@ -1,0 +1,29 @@
+[
+  {
+    "provider": "aws",
+    "event_name": "DescribeInstances",
+    "timestamp": "2026-07-17T00:00:00Z",
+    "actor": "arn:aws:iam::123456789012:user/alice",
+    "source_ip": "203.0.113.5",
+    "resource": "i-0123456789abcdef0",
+    "region": "us-east-1"
+  },
+  {
+    "provider": "aws",
+    "event_name": "GetObject",
+    "timestamp": "2026-07-17T00:05:00Z",
+    "actor": "arn:aws:iam::123456789012:user/bob",
+    "source_ip": "198.51.100.44",
+    "resource": "arn:aws:s3:::example-bucket/file.txt",
+    "region": "us-east-1"
+  },
+  {
+    "provider": "aws",
+    "event_name": "AssumeRole",
+    "timestamp": "2026-07-17T00:10:00Z",
+    "actor": "arn:aws:iam::123456789012:user/carol",
+    "source_ip": "203.0.113.77",
+    "resource": "arn:aws:iam::123456789012:role/AdminRole",
+    "region": "ap-southeast-2"
+  }
+]
