@@ -6,6 +6,9 @@
 *.sqlite3
 *.sqlite
 
+# Local output
+analysis/
+
 # Python
 __pycache__/
 *.pyc

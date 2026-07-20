@@ -41,14 +41,21 @@ db/             SQLite schema.sql, connection.py, and repository.py (the ONLY mo
                  parameterized with `?` placeholders)
 models/         pydantic models mirroring the DB tables (indicator, endpoint, cloud,
                  correlation)
-ingestion/      TI indicator parsers: json_csv.py, stix.py, misp.py
+ingestion/      TI indicator parsers: json_csv.py, stix.py, misp.py, web.py (stdlib
+                 HTML-to-text extraction for ingest-ti-url)
 llm/            LLMBackend Protocol + three interchangeable implementations
-                 (claude_backend.py, litellm_backend.py, ollama_backend.py) + factory.py
+                 (claude_backend.py, litellm_backend.py, ollama_backend.py) + factory.py,
+                 plus schemas.py (structured LLM output shapes)
 subagents/      endpoint_agent.py and cloud_agent.py -- the hybrid deterministic+LLM
-                 analysis pipelines, plus their prompt templates in prompts/
+                 analysis pipelines, plus their prompt templates in prompts/;
+                 report_agent.py -- the ingest-ti-url pipeline, plus attack_taxonomy.py
+                 (loader for the vendored ATT&CK technique list)
 correlation/    engine.py (cross-source join logic) + scoring.py (heuristic scoring)
+reporting/      markdown.py -- writes ingest-ti-url's Markdown report to analysis/
+data/           attack_techniques.json -- vendored, manually curated seed list of
+                 common MITRE ATT&CK Enterprise techniques (see Limitations)
 utils/          ioc.py (type inference/normalization), redact.py (log redaction),
-                 logging.py
+                 logging.py, net.py (SSRF-guarded URL fetch for ingest-ti-url)
 config.py       pydantic-settings Settings, loaded from env vars / .env
 ```
 
@@ -67,6 +74,14 @@ analyze-endpoint (Sysmon-like JSON)      analyze-cloud (CloudTrail-like JSON)
 correlate
     -> pivots on shared matched_indicator_id across endpoint_findings/cloud_findings
     -> correlations table, ranked by heuristic score
+
+ingest-ti-url (public report URL)
+    -> SSRF-guarded fetch -> HTML-to-text -> single LLM extraction call
+    -> indicators table (extracted IOCs, source_type="ti_url")
+    -> ATT&CK mapping (LLM selects only from a vendored curated taxonomy;
+       any technique_id not in that taxonomy is dropped, not trusted)
+    -> Markdown report written to analysis/ (source, summary, IOCs,
+       ATT&CK mappings, simulation/detection plan)
 ```
 
 Every subagent's deterministic IOC-matching pass works with **zero LLM configured** --
@@ -80,6 +95,7 @@ cti --version
 cti init-db [--db PATH]
 
 cti ingest-ti <FILE> --format json|csv|stix|misp [--db PATH]
+cti ingest-ti-url <URL> [--backend claude|litellm|ollama] [--db PATH] [--out-dir PATH]
 
 cti analyze-endpoint <FILE> [--backend claude|litellm|ollama] [--db PATH]
 cti analyze-cloud <FILE> --provider aws|azure|gcp [--backend claude|litellm|ollama] [--db PATH]
@@ -100,6 +116,38 @@ A single SQLite file (default `./cti.db`) is the store between every pipeline st
 and tables if they don't already exist. All access goes through
 `src/cti/db/repository.py`, which uses parameterized queries exclusively -- ingested
 TI/telemetry is untrusted external input, so no query is ever string-built from it.
+
+## Public report ingestion (`ingest-ti-url`)
+
+`cti ingest-ti-url <URL>` fetches a public report, extracts IOCs and maps ATT&CK
+techniques with an LLM, proposes a simulation/detection plan, and writes a Markdown
+report to `analysis/` (gitignored, created on first run). It is the only command in
+this codebase that fetches an arbitrary, user-supplied URL over the network, so it
+carries its own safety controls, all in `src/cti/utils/net.py`:
+
+- Scheme allowlist (`http`/`https` only); hostname resolution is checked against
+  private/loopback/link-local (including the `169.254.169.254` cloud metadata
+  address)/multicast/reserved ranges before any request is made.
+- Every redirect hop is re-validated against those same checks before being
+  followed (not just the original URL) -- a public-looking URL that 302s to an
+  internal address is rejected, not silently followed.
+- A response-size cap and timeout bound resource use from a malicious or
+  misbehaving report host.
+- Documented residual risk: a DNS-rebinding TOCTOU gap between the resolve-check
+  and the actual connection. Accepted for this tool's threat model (an analyst
+  fetching a URL they chose), not closed via IP-pinned connections -- see
+  Limitations.
+
+ATT&CK technique mapping is constrained to a small vendored, manually curated seed
+list (`src/cti/data/attack_techniques.json`), not free LLM generation from memory:
+the prompt instructs the model to select only from that list, and
+`subagents/report_agent.py` separately drops any `technique_id` the model returns
+that isn't actually in the taxonomy, as defense in depth against hallucinated
+technique IDs.
+
+Unlike `analyze-endpoint`/`analyze-cloud`, this command has no deterministic-only
+fallback -- if no LLM backend is reachable, only the source URL is recorded and a
+stub report notes that TTP/IOC/ATT&CK extraction was skipped.
 
 ## Integrations: what's ours vs. external
 
@@ -154,3 +202,11 @@ revertable and was verified (tests + manual smoke test) before being made.
   to live in `details_json`, which isn't currently populated by the subagents.
 - No runtime resume/checkpoint feature for long analysis runs -- "checkpoints" in this
   project refer to the git commit history during development, not an app feature.
+- `ingest-ti-url`'s ATT&CK mapping uses a small, manually curated seed taxonomy
+  (~44 common Enterprise techniques in `src/cti/data/attack_techniques.json`), not
+  a live or version-pinned MITRE ATT&CK export -- treat mappings as a starting
+  point and verify technique IDs before acting on them (the generated report
+  repeats this disclaimer).
+- `ingest-ti-url`'s SSRF guard has a documented, accepted residual DNS-rebinding
+  TOCTOU gap (the hostname is resolved and checked, then the HTTP client
+  resolves again on connect) -- see "Public report ingestion" above.

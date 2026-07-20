@@ -1,12 +1,17 @@
 # Handoff notes
 
-Status as of this writing: milestones M0-M12 complete and committed; this pass adds
-final documentation (`README.md`, this file) and a pre-final-commit audit. See
-`git log --oneline` for the exact milestone sequence and commit messages.
+Status as of this writing: milestones M0-M12 complete and committed, plus a follow-up
+milestone adding `ingest-ti-url` (public report ingestion -> IOC/TTP extraction ->
+ATT&CK mapping -> simulation plan -> Markdown report). See `git log --oneline` for
+the exact milestone sequence and commit messages.
 
 ## What's implemented
 
 - `ingest-ti` for JSON, CSV, STIX 2.1 (local bundle file), and MISP (static JSON export)
+- `ingest-ti-url <URL>`: fetches a public report (SSRF-guarded), extracts IOCs,
+  maps MITRE ATT&CK techniques against a vendored curated taxonomy, proposes a
+  simulation/detection plan, and writes a Markdown report to `analysis/`. LLM-only
+  (no deterministic fallback) -- see "Key design decisions" below.
 - `analyze-endpoint` / `analyze-cloud`: hybrid deterministic-IOC-match + LLM-assisted
   anomaly detection, working with zero LLM configured (deterministic pass only)
 - `correlate`: cross-source correlation pivoting on shared indicator matches, heuristic
@@ -17,7 +22,7 @@ final documentation (`README.md`, this file) and a pre-final-commit audit. See
 - `verify-backends`: structural/reachability check for whichever backend(s) are
   explicitly requested
 - SQLite storage (7 tables, parameterized access only) as the pipeline's shared state
-- 54 tests (53 run by default, 1 opt-in live test), all synthetic fixture data
+- 69 tests (68 run by default, 1 opt-in live test), all synthetic fixture data
 
 ## Explicitly deferred / not implemented
 
@@ -56,6 +61,18 @@ final documentation (`README.md`, this file) and a pre-final-commit audit. See
   interpolate column *names* (fixed literal tuples defined in the file, never
   derived from input) into f-strings for the `INSERT` column list, but every
   *value* uses `?` placeholders. Keep new queries consistent with that pattern.
+- **`ingest-ti-url` is the first command that fetches a user-supplied URL.**
+  Every outbound fetch MUST go through `utils/net.py`'s `fetch_url_safely()` --
+  it's the only SSRF-guarded path (scheme allowlist, per-redirect-hop
+  IP-range re-validation, size cap, timeout). Don't add a second, unguarded
+  `httpx.get(...)` call anywhere else for user-supplied URLs.
+- **ATT&CK technique IDs are never trusted from the LLM alone.** The prompt
+  constrains the model to `subagents/attack_taxonomy.py`'s vendored list, and
+  `report_agent.py` separately filters out any `technique_id` not actually in
+  that taxonomy after parsing. If you extend the taxonomy or the prompt, keep
+  both the prompt-level instruction and the code-level filter in sync -- the
+  filter is the one that actually matters if the prompt constraint is ever
+  bypassed by model behavior.
 
 ## Known caveats
 
@@ -72,6 +89,16 @@ final documentation (`README.md`, this file) and a pre-final-commit audit. See
   running the command in an environment without Ollama installed.
 - No `sqlite3` CLI is installed in this dev environment; inspection during
   development used Python's stdlib `sqlite3` module directly instead.
+- `utils/net.py`'s SSRF guard has an accepted, documented residual
+  DNS-rebinding TOCTOU gap (resolve-and-check happens, then the HTTP client
+  re-resolves on connect a moment later). Reasonable for this tool's threat
+  model (an analyst running it against a URL they chose) but not fully closed;
+  revisit with IP-pinned connections if this is ever exposed to less-trusted
+  input than an interactive CLI user.
+- `src/cti/data/attack_techniques.json`'s ~44-technique list was manually
+  curated from existing knowledge, not fetched live from MITRE (no web access
+  was used to build it) -- review/expand it against the current live MITRE
+  ATT&CK Enterprise matrix before treating it as complete or authoritative.
 
 ## Resuming development
 
