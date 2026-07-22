@@ -1,0 +1,10 @@
+[
+  {
+    "value": "198.51.100.44",
+    "type": "ip",
+    "confidence": 85,
+    "tlp": "TLP:AMBER",
+    "tags": ["synthetic", "demo"],
+    "description": "Synthetic test IOC (RFC 5737 TEST-NET-2 range) shared with sysmon_sample.json (HOST-02 dest_ip) and cloudtrail_sample.json (GetObject source_ip), for local end-to-end demo/reporting purposes."
+  }
+]

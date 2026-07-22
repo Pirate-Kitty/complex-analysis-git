@@ -16,6 +16,11 @@ the exact milestone sequence and commit messages.
   anomaly detection, working with zero LLM configured (deterministic pass only)
 - `correlate`: cross-source correlation pivoting on shared indicator matches, heuristic
   0-1 scoring, in-window/out-of-window/one-sided cases all handled
+- Offline synthetic demo workflow (`ingest-ti` + `analyze-endpoint` +
+  `analyze-cloud` + `correlate` against `tests/data/` fixtures, including
+  `shared_ioc_sample.json` added specifically to produce a real cross-source
+  correlation) exercised end-to-end with no network/LLM backend. See README's
+  "Offline synthetic demo" section.
 - Three interchangeable LLM backends (Claude, LiteLLM, Ollama) behind one
   `LLMBackend` interface, each with schema-validated output and one retry on
   malformed JSON

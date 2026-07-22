@@ -117,6 +117,33 @@ and tables if they don't already exist. All access goes through
 `src/cti/db/repository.py`, which uses parameterized queries exclusively -- ingested
 TI/telemetry is untrusted external input, so no query is ever string-built from it.
 
+## Offline synthetic demo (local reporting exercise)
+
+`ingest-ti` / `analyze-endpoint` / `analyze-cloud` / `correlate` can be run fully
+offline against the fixtures in `tests/data/` -- no network, no `.env`, no LLM backend
+required:
+
+```bash
+cti init-db --db /tmp/demo.db
+cti ingest-ti tests/data/shared_ioc_sample.json --format json --db /tmp/demo.db
+cti analyze-endpoint tests/data/sysmon_sample.json --db /tmp/demo.db
+cti analyze-cloud tests/data/cloudtrail_sample.json --provider aws --db /tmp/demo.db
+cti correlate --db /tmp/demo.db --output table
+```
+
+`tests/data/shared_ioc_sample.json` carries one synthetic IOC (`198.51.100.44`) shared
+with `sysmon_sample.json` (HOST-02) and `cloudtrail_sample.json` (`GetObject`), so this
+sequence produces a real cross-source correlated finding rather than an empty result --
+the other fixtures' shared IPs (`203.0.113.5`/`203.0.113.77`) aren't pre-loaded as
+indicators, so they won't correlate on their own. `analyze-endpoint`/`analyze-cloud`
+fall back to deterministic-only IOC matching automatically when no LLM backend is
+configured (see "Backend selection" below).
+
+There's no CLI command that writes a Markdown report from this pipeline (that's
+specific to `ingest-ti-url`) -- a findings summary for this data would be
+analyst-authored from the SQLite output. Both the db and any such summary belong under
+`analysis/` (gitignored, regenerable), not checked into the repo.
+
 ## Public report ingestion (`ingest-ti-url`)
 
 `cti ingest-ti-url <URL>` fetches a public report, extracts IOCs and maps ATT&CK
